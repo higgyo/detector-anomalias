@@ -19,12 +19,13 @@ class ART1:
         self.top_down_weights = []
         self.bottom_up_weights = []
 
-    def process_input(self, input_matrix: np.ndarray) -> int:
+    def process_input(self, input_matrix: np.ndarray, learn = True) -> int:
         """
         Recebe uma matriz de entrada e processa-a através da rede ART1, econtrando o neurônio vencedor e atualizando os pesos.
 
         Args:
             input_matrix (np.ndarray): Matriz de entrada a ser processada.
+            learn (bool): Indica se a rede deve aprender com a entrada processada (atualizar os pesos) ou apenas classificar sem aprender.
 
         Returns:
             int: Índice do neurônio vencedor ou do neurônio criado.
@@ -34,8 +35,8 @@ class ART1:
         vector = input_matrix.flatten()
 
         # Se não houver neurônios, cria um novo e retorna seu índice
-        if not self.top_down_weights:
-            return self._create_new_category(vector)
+        if not self.top_down_weights and learn:
+            return self.create_new_category(input_matrix)
         
         # Encontra os neurônios vencedores ordenados por ativação
         winners_ranking = self._find_winners_ranking(vector)
@@ -45,14 +46,20 @@ class ART1:
 
         # Se houver um vencedor que atenda ao critério de vigilância, atualiza os pesos e retorna o índice do vencedor
         if winner_index is not None:
-            self._update_weights(winner_index, vector)
+            if learn:
+                self._update_weights(winner_index, vector)
+
             return winner_index
         
         # Se nenhum vencedor atender ao critério de vigilância, cria um novo neurônio e retorna seu índice
-        return self._create_new_category(vector)
-            
+        if learn:
+            return self.create_new_category(input_matrix)
         
-    def _create_new_category(self, vector: np.ndarray) -> int:
+        return -1
+            
+    def create_new_category(self, matrix: np.ndarray) -> int:
+        vector = matrix.flatten()
+
         new_top_down_weights = vector.copy()
         new_bottom_up_weights = (self.choice_param * new_top_down_weights) / (self.choice_param - 1 + np.sum(new_top_down_weights))
 
@@ -75,7 +82,16 @@ class ART1:
         return None
 
     def _check_vigilance(self, winner_index: int, vector: np.ndarray) -> bool:
-        match_score = np.sum(np.minimum(vector, self.top_down_weights[winner_index])) / np.sum(vector)
+        prototype = self.top_down_weights[winner_index]
+
+        intersection = np.sum(np.minimum(vector, prototype))
+        union = np.sum(np.maximum(vector, prototype))
+
+        if union == 0:
+            return False
+        
+        match_score = intersection / union
+
         return match_score >= self.vigilance_param
 
     def _update_weights(self, winner_index: int, vector: np.ndarray) -> None:
