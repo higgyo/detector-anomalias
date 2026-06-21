@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>ART1 - Inspeção de Peças</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.10/dist/ext/json-enc.js"></script>
+
+    <style>
+        .celula { width: 50px; height: 50px; border: 1px solid #94a3b8; cursor: pointer; transition: background 0.1s; }
+        .material { background-color: #1e293b; } /* Pixel Ativo */
+        .vazio { background-color: #f8fafc; }     /* Pixel Inativo */
+    </style>
+</head>
+<body class="bg-gray-100 p-8 font-sans text-gray-800 text-center flex flex-col items-center">
+
+    <h1 class="text-3xl font-bold mb-8">Controle de Qualidade: Rede ART1</h1>
+
+    <div x-data="art1App()" class="flex flex-row gap-12 bg-white p-8 rounded-lg shadow-lg">
+        
+        <div class="flex flex-col items-center" hx-ext="json-enc">
+            
+            <div class="mb-6 w-full text-left">
+                <label class="block font-bold mb-2">Vigilância: <span class="text-blue-600" x-text="vigilance_param"></span></label>
+                <input type="range" min="0.1" max="1.0" step="0.1" x-model="vigilance_param" class="w-full cursor-pointer">
+            </div>
+
+            <div class="grid grid-cols-5 gap-0 border-2 border-gray-800 mb-6 w-max">
+                <template x-for="(linha, i) in matrix">
+                    <template x-for="(valor, j) in linha">
+                        <div class="celula" 
+                             :class="valor === 1 ? 'material' : 'vazio'"
+                             @click="alternarPixel(i, j)">
+                        </div>
+                    </template>
+                </template>
+            </div>
+
+            <div class="flex gap-4 w-full">
+                <button class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded w-full"
+                        hx-post="/processar"
+                        hx-target="#painel-resultado"
+                        :hx-vals="JSON.stringify({ matrix: matrix, vigilance_param: parseFloat(vigilance_param) })">
+                    Inspecionar Peça
+                </button>
+                
+                <button class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded"
+                        hx-post="/reset"
+                        hx-target="#painel-resultado"
+                        @click="limparMalha()">
+                    Resetar
+                </button>
+            </div>
+        </div>
+
+        <div class="w-72 text-left border-l pl-8">
+            <h2 class="text-xl font-bold mb-4 border-b pb-2">Status da Rede</h2>
+            
+            <div id="painel-resultado" class="text-gray-500 italic">
+                Aguardando a inspeção da primeira peça...
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Lógica de estado do Alpine.js
+        function art1App() {
+            return {
+                vigilance_param: 0.9,
+                matrix: [
+                    [0, 0, 0, 0, 0],
+                    [0, 0, 0, 0, 0],
+                    [0, 0, 0, 0, 0],
+                    [0, 0, 0, 0, 0],
+                    [0, 0, 0, 0, 0]
+                ],
+                alternarPixel(i, j) {
+                    this.matrix[i][j] = this.matrix[i][j] === 1 ? 0 : 1;
+                },
+                limparMalha() {
+                    this.matrix = this.matrix.map(linha => linha.map(() => 0));
+                }
+            }
+        }
+    </script>
+</body>
+</html>
