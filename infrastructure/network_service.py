@@ -12,6 +12,9 @@ class NetworkService:
         return cls._instance
 
     def __init__(self):
+        if hasattr(self, '_initialized'):
+            return
+        self._initialized = True
         self.network = ART1(num_features=25, vigilance_param=0.9)
 
     def train_network(self, input_matrix: np.ndarray) -> None:

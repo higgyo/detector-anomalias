@@ -2,92 +2,1518 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <title>ART1 - Inspeção de Peças</title>
-    
-    <script src="https://cdn.tailwindcss.com"></script>
-    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ART1 Factory — Controle de Qualidade Neural</title>
+    <meta name="description" content="Sistema de inspeção de qualidade industrial com Rede Neural ART1. Detecção de anomalias em peças de produção.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    
-    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
-    <script src="https://unpkg.com/htmx.org@1.9.10/dist/ext/json-enc.js"></script>
+<style>
+/* ═══════════════════════════════════════════════
+   DESIGN SYSTEM — Dark Industrial / Futuristic
+   ═══════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    <style>
-        .celula { width: 50px; height: 50px; border: 1px solid #94a3b8; cursor: pointer; transition: background 0.1s; }
-        .material { background-color: #1e293b; } /* Pixel Ativo */
-        .vazio { background-color: #f8fafc; }     /* Pixel Inativo */
-    </style>
+:root {
+    --bg-deep: #060a14;
+    --bg-primary: #0a0e1a;
+    --bg-secondary: #111827;
+    --bg-surface: rgba(17, 24, 39, 0.85);
+    --bg-surface-hover: rgba(30, 41, 59, 0.7);
+
+    --accent: #06b6d4;
+    --accent-light: #22d3ee;
+    --accent-glow: rgba(6, 182, 212, 0.25);
+    --accent-glow-strong: rgba(6, 182, 212, 0.5);
+
+    --success: #10b981;
+    --success-light: #34d399;
+    --success-glow: rgba(16, 185, 129, 0.25);
+
+    --danger: #ef4444;
+    --danger-light: #f87171;
+    --danger-glow: rgba(239, 68, 68, 0.25);
+
+    --warning: #f59e0b;
+    --warning-glow: rgba(245, 158, 11, 0.25);
+
+    --text-primary: #e2e8f0;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+
+    --border-subtle: rgba(148, 163, 184, 0.08);
+    --border-medium: rgba(148, 163, 184, 0.15);
+    --border-strong: rgba(148, 163, 184, 0.25);
+
+    --glass-bg: rgba(15, 23, 42, 0.75);
+    --glass-border: rgba(148, 163, 184, 0.12);
+
+    --belt-dark: #151d2e;
+    --belt-light: #1e293b;
+    --belt-accent: #283548;
+
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-xl: 24px;
+
+    --font-body: 'Inter', system-ui, sans-serif;
+    --font-heading: 'Space Grotesk', 'Inter', sans-serif;
+}
+
+html { font-size: 16px; }
+body {
+    font-family: var(--font-body);
+    background: var(--bg-deep);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+}
+
+/* Subtle background grid */
+body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+        linear-gradient(rgba(6, 182, 212, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(6, 182, 212, 0.025) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+}
+/* Radial glow at top center */
+body::after {
+    content: '';
+    position: fixed; top: -200px; left: 50%; transform: translateX(-50%);
+    width: 800px; height: 500px;
+    background: radial-gradient(ellipse, rgba(6, 182, 212, 0.07) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+}
+
+/* ── HEADER ─────────────────────────────────── */
+.app-header {
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 28px;
+    background: rgba(10, 14, 26, 0.88);
+    backdrop-filter: blur(24px);
+    border-bottom: 1px solid var(--border-subtle);
+}
+
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-icon {
+    width: 38px; height: 38px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, var(--accent), #0891b2);
+    border-radius: 10px;
+    font-size: 18px;
+    box-shadow: 0 0 20px var(--accent-glow);
+}
+.logo h1 {
+    font-family: var(--font-heading);
+    font-size: 1.25rem; font-weight: 700;
+    background: linear-gradient(135deg, var(--text-primary), var(--accent-light));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.logo-subtitle {
+    font-size: 0.7rem; color: var(--text-muted);
+    letter-spacing: 2px; text-transform: uppercase;
+    margin-left: 4px;
+}
+
+.header-controls {
+    display: flex; align-items: center; gap: 16px;
+}
+.header-control-group {
+    display: flex; flex-direction: column; gap: 2px;
+}
+.header-control-group label {
+    font-size: 0.65rem; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: 1.5px; font-weight: 600;
+}
+.header-control-group input[type="number"],
+.header-control-group select {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    padding: 6px 10px;
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    width: 100px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+}
+.header-control-group input[type="number"]:focus,
+.header-control-group select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+}
+.header-control-group select { width: 110px; cursor: pointer; }
+
+/* Remove spinner arrows from number input */
+.header-control-group input[type="number"]::-webkit-inner-spin-button,
+.header-control-group input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none; margin: 0;
+}
+.header-control-group input[type="number"] { -moz-appearance: textfield; }
+
+.btn-categories {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 16px;
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(6, 182, 212, 0.05));
+    border: 1px solid rgba(6, 182, 212, 0.3);
+    border-radius: var(--radius-md);
+    color: var(--accent-light);
+    font-family: var(--font-body); font-size: 0.85rem; font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s;
+}
+.btn-categories:hover {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(6, 182, 212, 0.1));
+    box-shadow: 0 0 20px var(--accent-glow);
+    transform: translateY(-1px);
+}
+.btn-categories .badge {
+    background: var(--accent);
+    color: var(--bg-deep);
+    font-size: 0.7rem; font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 20px;
+    min-width: 20px; text-align: center;
+}
+
+.btn-reset-header {
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 14px;
+    background: rgba(239, 68, 68, 0.08);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    border-radius: var(--radius-md);
+    color: var(--danger-light);
+    font-family: var(--font-body); font-size: 0.8rem; font-weight: 600;
+    cursor: pointer; transition: all 0.25s;
+}
+.btn-reset-header:hover {
+    background: rgba(239, 68, 68, 0.15);
+    box-shadow: 0 0 15px var(--danger-glow);
+}
+
+/* ── TAB NAVIGATION ─────────────────────────── */
+.tab-nav {
+    position: relative; z-index: 10;
+    display: flex; gap: 0;
+    padding: 0 28px;
+    background: rgba(10, 14, 26, 0.6);
+    border-bottom: 1px solid var(--border-subtle);
+}
+.tab-btn {
+    position: relative;
+    padding: 14px 24px;
+    background: none; border: none;
+    color: var(--text-muted);
+    font-family: var(--font-heading); font-size: 0.9rem; font-weight: 600;
+    cursor: pointer;
+    transition: color 0.25s;
+    letter-spacing: 0.5px;
+}
+.tab-btn:hover { color: var(--text-secondary); }
+.tab-btn.active { color: var(--accent-light); }
+.tab-btn.active::after {
+    content: '';
+    position: absolute; bottom: -1px; left: 12px; right: 12px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    border-radius: 2px;
+}
+.tab-icon { margin-right: 8px; font-size: 1rem; }
+
+/* ── MAIN CONTENT ───────────────────────────── */
+.main-content {
+    position: relative; z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 28px;
+}
+.tab-panel { display: none; }
+.tab-panel.active { display: block; animation: fadeInUp 0.4s ease; }
+
+@keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* ── STATS CARDS ────────────────────────────── */
+.stats-bar {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+    margin-bottom: 28px;
+}
+.stat-card {
+    position: relative; overflow: hidden;
+    padding: 20px;
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+.stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+}
+.stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--stat-color, var(--accent));
+    border-radius: 3px 3px 0 0;
+}
+.stat-card.total { --stat-color: var(--accent); }
+.stat-card.approved { --stat-color: var(--success); }
+.stat-card.rejected { --stat-color: var(--danger); }
+
+.stat-label {
+    font-size: 0.7rem; text-transform: uppercase;
+    letter-spacing: 1.5px; color: var(--text-muted);
+    margin-bottom: 6px; font-weight: 600;
+}
+.stat-value {
+    font-family: var(--font-heading);
+    font-size: 2rem; font-weight: 700;
+    background: linear-gradient(135deg, var(--text-primary), var(--stat-color, var(--accent)));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.stat-icon {
+    position: absolute; top: 16px; right: 16px;
+    font-size: 1.8rem; opacity: 0.15;
+}
+
+/* ── CONVEYOR BELT ──────────────────────────── */
+.conveyor-container {
+    position: relative;
+    margin-bottom: 24px;
+    border-radius: var(--radius-xl);
+    overflow: hidden;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-medium);
+    box-shadow: 0 4px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.03);
+}
+.conveyor-label {
+    position: absolute; top: 12px; left: 16px;
+    font-size: 0.6rem; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--text-muted); z-index: 5; font-weight: 700;
+}
+.conveyor-track {
+    position: relative;
+    height: 180px;
+    background:
+        repeating-linear-gradient(
+            -45deg,
+            var(--belt-dark) 0px, var(--belt-dark) 8px,
+            var(--belt-light) 8px, var(--belt-light) 16px
+        );
+    background-size: 22.63px 22.63px;
+    margin: 12px;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+.conveyor-track.running {
+    animation: belt-scroll 0.8s linear infinite;
+}
+.conveyor-track.running.speed-slow { animation-duration: 1.6s; }
+.conveyor-track.running.speed-fast { animation-duration: 0.4s; }
+.conveyor-track.running.speed-turbo { animation-duration: 0.2s; }
+
+@keyframes belt-scroll {
+    from { background-position-x: 0; }
+    to { background-position-x: -22.63px; }
+}
+
+/* Belt side rails */
+.conveyor-track::before, .conveyor-track::after {
+    content: '';
+    position: absolute; left: 0; right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #334155, #475569, #334155);
+    z-index: 3;
+}
+.conveyor-track::before { top: 0; }
+.conveyor-track::after { bottom: 0; }
+
+/* Rollers */
+.roller {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, #334155, #475569, #334155, #475569, #334155);
+    border: 3px solid #1e293b;
+    z-index: 4;
+    box-shadow: 0 0 15px rgba(0,0,0,0.5);
+}
+.roller-left { left: -10px; }
+.roller-right { right: -10px; }
+.roller.spinning { animation: spin-roller 0.6s linear infinite; }
+.roller.spinning.speed-slow { animation-duration: 1.2s; }
+.roller.spinning.speed-fast { animation-duration: 0.3s; }
+.roller.spinning.speed-turbo { animation-duration: 0.15s; }
+
+@keyframes spin-roller {
+    from { transform: translateY(-50%) rotate(0deg); }
+    to { transform: translateY(-50%) rotate(360deg); }
+}
+
+/* Inspection Zone */
+.inspection-zone {
+    position: absolute;
+    left: 50%; transform: translateX(-50%);
+    width: 110px; height: 100%;
+    border-left: 2px solid rgba(6, 182, 212, 0.25);
+    border-right: 2px solid rgba(6, 182, 212, 0.25);
+    z-index: 2;
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: flex-end;
+    padding-bottom: 10px;
+    pointer-events: none;
+}
+.inspection-zone::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(6, 182, 212, 0.08) 0%, transparent 40%, transparent 60%, rgba(6, 182, 212, 0.08) 100%);
+}
+.inspection-label {
+    font-size: 0.55rem; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--accent); font-weight: 700; opacity: 0.7;
+}
+/* Scanner beam animation */
+.scanner-beam {
+    position: absolute; top: 4px; bottom: 4px;
+    width: 2px; left: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent), 0 0 24px var(--accent-glow);
+    opacity: 0;
+    transition: opacity 0.2s;
+}
+.scanner-beam.active {
+    opacity: 1;
+    animation: scan-sweep 0.6s ease-in-out infinite alternate;
+}
+@keyframes scan-sweep {
+    0% { left: 10%; }
+    100% { left: 90%; }
+}
+
+/* Pieces on belt */
+.belt-piece {
+    position: absolute;
+    top: 50%; transform: translateY(-50%);
+    z-index: 3;
+    transition-property: left, opacity, transform;
+    transition-timing-function: linear, ease, ease;
+}
+.belt-piece .piece-wrapper {
+    position: relative;
+    padding: 8px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 2px solid var(--border-strong);
+    border-radius: var(--radius-sm);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    transition: border-color 0.3s, box-shadow 0.3s;
+}
+.belt-piece.result-approved .piece-wrapper {
+    border-color: var(--success);
+    box-shadow: 0 0 20px var(--success-glow), 0 4px 12px rgba(0,0,0,0.4);
+}
+.belt-piece.result-rejected .piece-wrapper {
+    border-color: var(--danger);
+    box-shadow: 0 0 20px var(--danger-glow), 0 4px 12px rgba(0,0,0,0.4);
+    animation: shake 0.5s ease;
+}
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-4px); }
+    40% { transform: translateX(4px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+}
+
+/* Mini 5x5 piece grid */
+.piece-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 10px);
+    grid-template-rows: repeat(5, 10px);
+    gap: 1px;
+}
+.piece-cell {
+    width: 10px; height: 10px;
+    border-radius: 1px;
+    transition: background 0.15s;
+}
+.piece-cell.on { background: var(--accent-light); }
+.piece-cell.off { background: rgba(100, 116, 139, 0.15); }
+
+/* Result badge on piece */
+.result-badge {
+    position: absolute; top: -12px; right: -12px;
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.8rem; font-weight: 700;
+    animation: badge-pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+.result-badge.approved-badge {
+    background: var(--success); color: white;
+    box-shadow: 0 0 12px var(--success-glow);
+}
+.result-badge.rejected-badge {
+    background: var(--danger); color: white;
+    box-shadow: 0 0 12px var(--danger-glow);
+}
+@keyframes badge-pop {
+    from { transform: scale(0); }
+    to { transform: scale(1); }
+}
+
+/* ── PRODUCTION CONTROLS ────────────────────── */
+.production-controls {
+    display: flex; align-items: center; gap: 12px;
+    margin-bottom: 28px;
+}
+.btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 22px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    font-family: var(--font-heading); font-size: 0.9rem; font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s;
+    letter-spacing: 0.3px;
+}
+.btn:disabled {
+    opacity: 0.4; cursor: not-allowed; transform: none !important;
+}
+.btn-start {
+    background: linear-gradient(135deg, var(--success), #059669);
+    color: white;
+    box-shadow: 0 4px 15px var(--success-glow);
+}
+.btn-start:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 25px var(--success-glow);
+}
+.btn-stop {
+    background: linear-gradient(135deg, var(--danger), #dc2626);
+    color: white;
+    box-shadow: 0 4px 15px var(--danger-glow);
+}
+.btn-stop:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 25px var(--danger-glow);
+}
+.btn-secondary {
+    background: rgba(148, 163, 184, 0.08);
+    border-color: var(--border-medium);
+    color: var(--text-secondary);
+}
+.btn-secondary:hover:not(:disabled) {
+    background: rgba(148, 163, 184, 0.15);
+    color: var(--text-primary);
+    transform: translateY(-1px);
+}
+.btn-accent {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.15), rgba(6, 182, 212, 0.08));
+    border-color: rgba(6, 182, 212, 0.3);
+    color: var(--accent-light);
+}
+.btn-accent:hover:not(:disabled) {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(6, 182, 212, 0.12));
+    box-shadow: 0 0 20px var(--accent-glow);
+    transform: translateY(-1px);
+}
+.btn-primary {
+    background: linear-gradient(135deg, var(--accent), #0891b2);
+    color: white;
+    box-shadow: 0 4px 15px var(--accent-glow);
+}
+.btn-primary:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 25px var(--accent-glow);
+}
+
+.empty-production-state {
+    text-align: center; padding: 60px 20px;
+    color: var(--text-muted);
+}
+.empty-production-state .empty-icon { font-size: 3rem; margin-bottom: 16px; opacity: 0.4; }
+.empty-production-state p { font-size: 1rem; margin-bottom: 4px; }
+
+/* ── RESULTS LOG ────────────────────────────── */
+.results-section { margin-top: 8px; }
+.section-title {
+    font-family: var(--font-heading);
+    font-size: 0.95rem; font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+}
+.section-title .dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent-glow);
+}
+.results-list {
+    display: flex; flex-wrap: wrap; gap: 10px;
+}
+.result-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    backdrop-filter: blur(8px);
+    animation: fadeInUp 0.3s ease;
+    transition: border-color 0.2s;
+}
+.result-item.item-approved { border-left: 3px solid var(--success); }
+.result-item.item-rejected { border-left: 3px solid var(--danger); }
+
+.result-piece-mini {
+    display: grid;
+    grid-template-columns: repeat(5, 6px);
+    grid-template-rows: repeat(5, 6px);
+    gap: 1px;
+}
+.result-piece-mini .mini-on { background: var(--accent); border-radius: 1px; }
+.result-piece-mini .mini-off { background: rgba(100,116,139,0.1); border-radius: 1px; }
+
+.result-text {
+    font-size: 0.8rem; font-weight: 600;
+}
+.result-text.text-approved { color: var(--success-light); }
+.result-text.text-rejected { color: var(--danger-light); }
+
+/* ── TRAINING TAB ───────────────────────────── */
+.training-layout {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 28px;
+    align-items: start;
+}
+.editor-panel {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-xl);
+    backdrop-filter: blur(16px);
+    padding: 28px;
+    min-width: 300px;
+}
+.editor-panel h2 {
+    font-family: var(--font-heading);
+    font-size: 1.1rem; font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 20px;
+    display: flex; align-items: center; gap: 10px;
+}
+
+/* Training 5x5 grid editor */
+.training-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+    margin-bottom: 20px;
+    padding: 8px;
+    background: rgba(0,0,0,0.3);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-subtle);
+}
+.editor-cell {
+    aspect-ratio: 1;
+    border-radius: 4px;
+    cursor: pointer;
+    background: rgba(100, 116, 139, 0.08);
+    border: 1px solid var(--border-subtle);
+    transition: all 0.15s;
+    min-width: 44px;
+}
+.editor-cell:hover {
+    background: rgba(6, 182, 212, 0.15);
+    border-color: rgba(6, 182, 212, 0.3);
+}
+.editor-cell.active {
+    background: linear-gradient(135deg, var(--accent), #0891b2);
+    border-color: var(--accent);
+    box-shadow: 0 0 10px var(--accent-glow);
+}
+
+.editor-actions {
+    display: flex; flex-direction: column; gap: 10px;
+}
+.editor-actions .btn { width: 100%; justify-content: center; }
+
+/* Training belt area */
+.training-belt-area {
+    display: flex; flex-direction: column; gap: 20px;
+}
+.training-belt-area .conveyor-container { min-height: 200px; }
+
+/* Network icon in training belt */
+.network-icon {
+    position: absolute;
+    left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    width: 60px; height: 60px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem;
+    background: rgba(6, 182, 212, 0.1);
+    border: 2px solid rgba(6, 182, 212, 0.3);
+    border-radius: 50%;
+    z-index: 5;
+    transition: all 0.3s;
+}
+.network-icon.absorbing {
+    background: rgba(6, 182, 212, 0.25);
+    box-shadow: 0 0 30px var(--accent-glow-strong);
+    animation: pulse-brain 0.6s ease;
+}
+@keyframes pulse-brain {
+    0%, 100% { transform: translate(-50%, -50%) scale(1); }
+    50% { transform: translate(-50%, -50%) scale(1.2); }
+}
+
+/* Training status panel */
+.training-status-panel {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-lg);
+    backdrop-filter: blur(16px);
+    padding: 20px;
+}
+.status-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 0.85rem;
+}
+.status-item:last-child { border-bottom: none; }
+.status-item .status-label { color: var(--text-muted); min-width: 140px; }
+.status-item .status-value { color: var(--text-primary); font-weight: 600; }
+
+/* ── CATEGORIES MODAL ───────────────────────── */
+.modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(6px);
+    z-index: 200;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+    animation: fadeIn 0.2s ease;
+}
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+.modal-content {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-medium);
+    border-radius: var(--radius-xl);
+    width: 100%; max-width: 600px; max-height: 80vh;
+    display: flex; flex-direction: column;
+    box-shadow: 0 25px 80px rgba(0,0,0,0.5);
+    animation: modal-pop 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes modal-pop {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+.modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.modal-header h2 {
+    font-family: var(--font-heading);
+    font-size: 1.1rem; font-weight: 600;
+    display: flex; align-items: center; gap: 10px;
+}
+.modal-close {
+    width: 32px; height: 32px;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(148, 163, 184, 0.08);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    color: var(--text-muted);
+    cursor: pointer; font-size: 1rem;
+    transition: all 0.2s;
+}
+.modal-close:hover {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239, 68, 68, 0.3);
+    color: var(--danger-light);
+}
+.modal-body {
+    padding: 24px;
+    overflow-y: auto;
+}
+.categories-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 14px;
+}
+.category-card {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    padding: 14px 10px;
+    background: rgba(15, 23, 42, 0.6);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    transition: all 0.2s;
+}
+.category-card:hover {
+    border-color: var(--accent);
+    background: rgba(6, 182, 212, 0.05);
+    box-shadow: 0 0 15px var(--accent-glow);
+    transform: translateY(-2px);
+}
+.cat-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 12px);
+    grid-template-rows: repeat(5, 12px);
+    gap: 2px;
+}
+.cat-cell {
+    width: 12px; height: 12px;
+    border-radius: 2px;
+}
+.cat-cell.on { background: var(--accent-light); box-shadow: 0 0 4px var(--accent-glow); }
+.cat-cell.off { background: rgba(100, 116, 139, 0.12); }
+.cat-label {
+    font-size: 0.7rem; color: var(--text-muted);
+    font-weight: 600; text-transform: uppercase;
+    letter-spacing: 1px;
+}
+.modal-empty {
+    text-align: center; padding: 40px 20px;
+    color: var(--text-muted);
+}
+.modal-empty .empty-icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.3; }
+
+/* ── TOAST NOTIFICATIONS ────────────────────── */
+.toast-container {
+    position: fixed; top: 72px; right: 20px;
+    z-index: 300;
+    display: flex; flex-direction: column; gap: 10px;
+    pointer-events: none;
+}
+.toast {
+    padding: 14px 20px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    backdrop-filter: blur(20px);
+    font-size: 0.85rem; font-weight: 500;
+    color: var(--text-primary);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+    animation: toast-in 0.3s ease;
+    display: flex; align-items: center; gap: 10px;
+    pointer-events: auto;
+    max-width: 350px;
+}
+.toast.toast-success { border-left: 3px solid var(--success); }
+.toast.toast-error { border-left: 3px solid var(--danger); }
+.toast.toast-warning { border-left: 3px solid var(--warning); }
+.toast.toast-info { border-left: 3px solid var(--accent); }
+.toast.toast-leaving { animation: toast-out 0.3s ease forwards; }
+
+@keyframes toast-in {
+    from { opacity: 0; transform: translateX(40px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+@keyframes toast-out {
+    from { opacity: 1; transform: translateX(0); }
+    to { opacity: 0; transform: translateX(40px); }
+}
+
+/* ── DEFECT ALERT OVERLAY ───────────────────── */
+.defect-flash {
+    position: fixed; inset: 0;
+    background: rgba(239, 68, 68, 0.08);
+    border: 4px solid rgba(239, 68, 68, 0.3);
+    z-index: 150;
+    pointer-events: none;
+    animation: defect-pulse 0.6s ease forwards;
+}
+@keyframes defect-pulse {
+    0% { opacity: 1; }
+    100% { opacity: 0; }
+}
+
+/* ── RESPONSIVE ─────────────────────────────── */
+@media (max-width: 768px) {
+    .app-header { flex-direction: column; gap: 12px; padding: 12px 16px; }
+    .header-controls { flex-wrap: wrap; justify-content: center; }
+    .main-content { padding: 16px; }
+    .stats-bar { grid-template-columns: 1fr; }
+    .training-layout { grid-template-columns: 1fr; }
+    .conveyor-track { height: 140px; }
+}
+</style>
 </head>
-<body class="bg-gray-100 p-8 font-sans text-gray-800 text-center flex flex-col items-center">
 
-    <h1 class="text-3xl font-bold mb-8">Controle de Qualidade: Rede ART1</h1>
+<!-- ═══════════════════════════════════════════════
+     HTML BODY — Alpine.js SPA
+     ═══════════════════════════════════════════════ -->
+<body x-data="factoryApp()" x-init="init()">
 
-    <div x-data="art1App()" class="flex flex-row gap-12 bg-white p-8 rounded-lg shadow-lg">
-        
-        <div class="flex flex-col items-center" hx-ext="json-enc">
-            
-            <div class="mb-6 w-full text-left">
-                <label class="block font-bold mb-2">Vigilância: <span class="text-blue-600" x-text="vigilance_param"></span></label>
-                <input type="range" min="0.1" max="1.0" step="0.1" x-model="vigilance_param" class="w-full cursor-pointer">
+    <!-- ── HEADER ─────────────────────────── -->
+    <header class="app-header">
+        <div class="logo">
+            <div class="logo-icon">⚙️</div>
+            <div>
+                <h1>ART1 Factory</h1>
+                <span class="logo-subtitle">Controle de Qualidade Neural</span>
+            </div>
+        </div>
+        <div class="header-controls">
+            <div class="header-control-group">
+                <label for="vigilance-input">Vigilância</label>
+                <input type="number" id="vigilance-input"
+                       step="0.01" min="0.01" max="1.0"
+                       x-model.number="vigilance"
+                       @change="updateVigilance()">
+            </div>
+            <div class="header-control-group">
+                <label for="speed-select">Velocidade</label>
+                <select id="speed-select" x-model="speedPreset" @change="updateSpeed()">
+                    <option value="0.5">0.5×  Lenta</option>
+                    <option value="1">1×  Normal</option>
+                    <option value="2">2×  Rápida</option>
+                    <option value="3">3×  Turbo</option>
+                </select>
+            </div>
+            <button class="btn-categories" @click="openCategories()" id="btn-open-categories">
+                📦 Categorias
+                <span class="badge" x-text="categoryCount"></span>
+            </button>
+            <button class="btn-reset-header" @click="resetNetwork()" id="btn-reset-network">
+                🗑️ Resetar
+            </button>
+        </div>
+    </header>
+
+    <!-- ── TAB NAVIGATION ─────────────────── -->
+    <nav class="tab-nav">
+        <button class="tab-btn" :class="{ active: currentTab === 'production' }"
+                @click="currentTab = 'production'" id="tab-production">
+            <span class="tab-icon">🏭</span>Produção
+        </button>
+        <button class="tab-btn" :class="{ active: currentTab === 'training' }"
+                @click="currentTab = 'training'" id="tab-training">
+            <span class="tab-icon">🔧</span>Treinamento
+        </button>
+    </nav>
+
+    <!-- ── MAIN CONTENT ───────────────────── -->
+    <div class="main-content">
+
+        <!-- ════ PRODUCTION TAB ════ -->
+        <div class="tab-panel" :class="{ active: currentTab === 'production' }" id="panel-production">
+
+            <!-- Stats -->
+            <div class="stats-bar">
+                <div class="stat-card total">
+                    <div class="stat-label">Total Produzidas</div>
+                    <div class="stat-value" x-text="totalCount">0</div>
+                    <div class="stat-icon">📊</div>
+                </div>
+                <div class="stat-card approved">
+                    <div class="stat-label">Aprovadas</div>
+                    <div class="stat-value" x-text="approvedCount">0</div>
+                    <div class="stat-icon">✅</div>
+                </div>
+                <div class="stat-card rejected">
+                    <div class="stat-label">Rejeitadas</div>
+                    <div class="stat-value" x-text="rejectedCount">0</div>
+                    <div class="stat-icon">❌</div>
+                </div>
             </div>
 
-            <div class="grid grid-cols-5 gap-0 border-2 border-gray-800 mb-6 w-max">
-                <template x-for="(linha, i) in matrix">
-                    <template x-for="(valor, j) in linha">
-                        <div class="celula" 
-                             :class="valor === 1 ? 'material' : 'vazio'"
-                             @click="alternarPixel(i, j)">
+            <!-- Conveyor Belt -->
+            <div class="conveyor-container">
+                <span class="conveyor-label">Linha de Produção</span>
+                <div class="conveyor-track"
+                     :class="[isRunning ? 'running' : '', speedClass]">
+                    <div class="roller roller-left" :class="[isRunning ? 'spinning' : '', speedClass]"></div>
+                    <div class="roller roller-right" :class="[isRunning ? 'spinning' : '', speedClass]"></div>
+
+                    <div class="inspection-zone">
+                        <div class="scanner-beam" :class="{ active: scannerActive }"></div>
+                        <span class="inspection-label">Inspeção</span>
+                    </div>
+
+                    <template x-for="piece in beltPieces" :key="piece.id">
+                        <div class="belt-piece"
+                             :class="[
+                                piece.result ? (piece.result.accepted ? 'result-approved' : 'result-rejected') : ''
+                             ]"
+                             :style="`left: ${piece.left}%; transition-duration: ${travelTime}ms, 0.3s, 0.3s;`">
+                            <div class="piece-wrapper">
+                                <div class="piece-grid">
+                                    <template x-for="(row, ri) in piece.matrix">
+                                        <template x-for="(cell, ci) in row">
+                                            <div class="piece-cell" :class="cell === 1 ? 'on' : 'off'"></div>
+                                        </template>
+                                    </template>
+                                </div>
+                                <div class="result-badge approved-badge"
+                                     x-show="piece.result && piece.result.accepted"
+                                     x-transition.scale>✓</div>
+                                <div class="result-badge rejected-badge"
+                                     x-show="piece.result && !piece.result.accepted"
+                                     x-transition.scale>✗</div>
+                            </div>
                         </div>
                     </template>
-                </template>
+                </div>
             </div>
 
-            <div class="flex gap-4 w-full">
-                <button class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded w-full"
-                        hx-post="/processar"
-                        hx-target="#painel-resultado"
-                        :hx-vals="JSON.stringify({ matrix: matrix, vigilance_param: parseFloat(vigilance_param) })">
-                    Inspecionar Peça
+            <!-- Controls -->
+            <div class="production-controls">
+                <button class="btn btn-start" @click="startProduction()" :disabled="isRunning" id="btn-start">
+                    ▶ Iniciar Produção
                 </button>
-                
-                <button class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-4 rounded"
-                        hx-post="/reset"
-                        hx-target="#painel-resultado"
-                        @click="limparMalha()">
-                    Resetar
+                <button class="btn btn-stop" @click="stopProduction()" :disabled="!isRunning" id="btn-stop">
+                    ⏹ Parar Produção
                 </button>
+            </div>
+
+            <!-- Results Log -->
+            <div class="results-section" x-show="recentResults.length > 0">
+                <div class="section-title"><span class="dot"></span>Resultados Recentes</div>
+                <div class="results-list">
+                    <template x-for="r in recentResults" :key="r.id">
+                        <div class="result-item" :class="r.accepted ? 'item-approved' : 'item-rejected'">
+                            <div class="result-piece-mini">
+                                <template x-for="row in r.matrix">
+                                    <template x-for="cell in row">
+                                        <div :class="cell === 1 ? 'mini-on' : 'mini-off'"></div>
+                                    </template>
+                                </template>
+                            </div>
+                            <span class="result-text"
+                                  :class="r.accepted ? 'text-approved' : 'text-rejected'"
+                                  x-text="r.accepted ? r.category : 'Defeituosa'"></span>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Empty state (when no categories) -->
+            <div class="empty-production-state" x-show="categoryCount === 0 && !isRunning">
+                <div class="empty-icon">🏭</div>
+                <p>Nenhuma categoria cadastrada na rede.</p>
+                <p style="font-size:0.85rem; color: var(--text-muted)">Vá para <strong>Treinamento</strong> para criar categorias, ou pressione <strong>Iniciar</strong> para gerar peças aleatórias.</p>
             </div>
         </div>
 
-        <div class="w-72 text-left border-l pl-8">
-            <h2 class="text-xl font-bold mb-4 border-b pb-2">Status da Rede</h2>
-            
-            <div id="painel-resultado" class="text-gray-500 italic">
-                Aguardando a inspeção da primeira peça...
+        <!-- ════ TRAINING TAB ════ -->
+        <div class="tab-panel" :class="{ active: currentTab === 'training' }" id="panel-training">
+            <div class="training-layout">
+
+                <!-- Editor Panel -->
+                <div class="editor-panel">
+                    <h2>🎨 Editor de Padrão</h2>
+
+                    <div class="training-grid">
+                        <template x-for="(row, i) in trainingMatrix">
+                            <template x-for="(cell, j) in row">
+                                <div class="editor-cell"
+                                     :class="{ active: cell === 1 }"
+                                     @click="toggleCell(i, j)"
+                                     @mousedown="drawing = true; drawMode = cell === 1 ? 0 : 1; toggleCell(i, j)"
+                                     @mouseenter="if (drawing) setCell(i, j, drawMode)"
+                                     @mouseup="drawing = false"></div>
+                            </template>
+                        </template>
+                    </div>
+
+                    <div class="editor-actions">
+                        <button class="btn btn-primary" @click="trainPiece()" id="btn-train">
+                            🧠 Treinar Rede
+                        </button>
+                        <button class="btn btn-accent" @click="createCategoryDirect()" id="btn-create-cat">
+                            ➕ Criar Categoria
+                        </button>
+                        <button class="btn btn-secondary" @click="clearEditor()" id="btn-clear-editor">
+                            🗑️ Limpar Grade
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Training Belt + Status -->
+                <div class="training-belt-area">
+                    <div class="conveyor-container">
+                        <span class="conveyor-label">Esteira de Treinamento</span>
+                        <div class="conveyor-track"
+                             :class="[trainingBeltRunning ? 'running' : '', speedClass]">
+                            <div class="roller roller-left" :class="[trainingBeltRunning ? 'spinning' : '', speedClass]"></div>
+                            <div class="roller roller-right" :class="[trainingBeltRunning ? 'spinning' : '', speedClass]"></div>
+
+                            <!-- Brain / Network icon at center -->
+                            <div class="network-icon" :class="{ absorbing: networkAbsorbing }">🧠</div>
+
+                            <template x-for="piece in trainingBeltPieces" :key="piece.id">
+                                <div class="belt-piece"
+                                     :class="[
+                                        piece.absorbed ? 'result-approved' : ''
+                                     ]"
+                                     :style="`left: ${piece.left}%; transition-duration: ${travelTime}ms, 0.3s, 0.3s; opacity: ${piece.opacity}; transform: translateY(-50%) scale(${piece.scale});`">
+                                    <div class="piece-wrapper">
+                                        <div class="piece-grid">
+                                            <template x-for="(row, ri) in piece.matrix">
+                                                <template x-for="(cell, ci) in row">
+                                                    <div class="piece-cell" :class="cell === 1 ? 'on' : 'off'"></div>
+                                                </template>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <!-- Training Status -->
+                    <div class="training-status-panel">
+                        <div class="section-title"><span class="dot"></span>Status da Rede</div>
+                        <div class="status-item">
+                            <span class="status-label">Categorias na Memória</span>
+                            <span class="status-value" x-text="categoryCount">0</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Vigilância Atual</span>
+                            <span class="status-value" x-text="vigilance">0.9</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">Peças Treinadas (sessão)</span>
+                            <span class="status-value" x-text="trainedCount">0</span>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
-
     </div>
 
-    <script>
-        // Lógica de estado do Alpine.js
-        function art1App() {
-            return {
-                vigilance_param: 0.9,
-                matrix: [
-                    [0, 0, 0, 0, 0],
-                    [0, 0, 0, 0, 0],
-                    [0, 0, 0, 0, 0],
-                    [0, 0, 0, 0, 0],
-                    [0, 0, 0, 0, 0]
-                ],
-                alternarPixel(i, j) {
-                    this.matrix[i][j] = this.matrix[i][j] === 1 ? 0 : 1;
-                },
-                limparMalha() {
-                    this.matrix = this.matrix.map(linha => linha.map(() => 0));
-                }
+    <!-- ── CATEGORIES MODAL ───────────────── -->
+    <div class="modal-overlay" x-show="showCategories" x-transition.opacity
+         @click.self="showCategories = false"
+         @keydown.escape.window="showCategories = false"
+         style="display: none;">
+        <div class="modal-content" x-transition.scale>
+            <div class="modal-header">
+                <h2>📦 Categorias da Rede</h2>
+                <button class="modal-close" @click="showCategories = false" id="btn-close-modal">✕</button>
+            </div>
+            <div class="modal-body">
+                <div class="categories-grid" x-show="categories.length > 0">
+                    <template x-for="cat in categories" :key="cat.index">
+                        <div class="category-card">
+                            <div class="cat-grid">
+                                <template x-for="(row, ri) in cat.matrix">
+                                    <template x-for="(cell, ci) in row">
+                                        <div class="cat-cell" :class="cell === 1 ? 'on' : 'off'"></div>
+                                    </template>
+                                </template>
+                            </div>
+                            <span class="cat-label" x-text="'Cat ' + cat.index"></span>
+                        </div>
+                    </template>
+                </div>
+                <div class="modal-empty" x-show="categories.length === 0">
+                    <div class="empty-icon">📭</div>
+                    <p>Nenhuma categoria cadastrada.</p>
+                    <p style="font-size:0.8rem; margin-top:6px; color: var(--text-muted)">Treine a rede ou crie categorias manualmente.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── DEFECT FLASH OVERLAY ───────────── -->
+    <div class="defect-flash" x-show="defectFlash" x-transition.opacity style="display:none;"></div>
+
+    <!-- ── TOAST NOTIFICATIONS ────────────── -->
+    <div class="toast-container">
+        <template x-for="toast in toasts" :key="toast.id">
+            <div class="toast" :class="'toast-' + toast.type + (toast.leaving ? ' toast-leaving' : '')"
+                 x-text="toast.message"></div>
+        </template>
+    </div>
+
+<!-- ═══════════════════════════════════════════════
+     JAVASCRIPT — Alpine.js Application Logic
+     ═══════════════════════════════════════════════ -->
+<script>
+function factoryApp() {
+    return {
+        // ── Navigation ──
+        currentTab: 'production',
+
+        // ── Global state ──
+        vigilance: 0.9,
+        speedPreset: '1',
+        categoryCount: 0,
+        categories: [],
+
+        // ── Production state ──
+        isRunning: false,
+        beltPieces: [],
+        approvedCount: 0,
+        rejectedCount: 0,
+        totalCount: 0,
+        recentResults: [],
+        scannerActive: false,
+        defectFlash: false,
+        nextPieceId: 1,
+        productionAborted: false,
+
+        // ── Training state ──
+        trainingMatrix: Array.from({ length: 5 }, () => Array(5).fill(0)),
+        trainingBeltPieces: [],
+        trainingBeltRunning: false,
+        networkAbsorbing: false,
+        trainedCount: 0,
+        drawing: false,
+        drawMode: 1,
+
+        // ── Toasts ──
+        toasts: [],
+        toastId: 1,
+
+        // ── Categories modal ──
+        showCategories: false,
+
+        // ── Computed-like getters ──
+        get speedMultiplier() {
+            return parseFloat(this.speedPreset) || 1;
+        },
+        get travelTime() {
+            return Math.round(1500 / this.speedMultiplier);
+        },
+        get scanTime() {
+            return Math.round(700 / this.speedMultiplier);
+        },
+        get resultDisplayTime() {
+            return Math.round(900 / this.speedMultiplier);
+        },
+        get speedClass() {
+            if (this.speedMultiplier <= 0.5) return 'speed-slow';
+            if (this.speedMultiplier >= 3) return 'speed-turbo';
+            if (this.speedMultiplier >= 2) return 'speed-fast';
+            return '';
+        },
+
+        // ── Init ──
+        async init() {
+            await this.loadVigilance();
+            await this.loadCategoryCount();
+            // Stop drawing on global mouseup
+            document.addEventListener('mouseup', () => { this.drawing = false; });
+        },
+
+        // ── API Helpers ──
+        async api(url, options = {}) {
+            try {
+                const resp = await fetch(url, options);
+                if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+                return await resp.json();
+            } catch (e) {
+                this.showToast('Erro de comunicação com o servidor.', 'error');
+                console.error(e);
+                return null;
             }
+        },
+
+        async loadVigilance() {
+            const data = await this.api('/api/vigilance');
+            if (data) this.vigilance = data.value;
+        },
+
+        async loadCategoryCount() {
+            const data = await this.api('/api/categories');
+            if (data) this.categoryCount = data.categories.length;
+        },
+
+        async updateVigilance() {
+            const v = parseFloat(this.vigilance);
+            if (isNaN(v) || v < 0.01 || v > 1.0) {
+                this.showToast('Vigilância deve ser entre 0.01 e 1.0', 'warning');
+                return;
+            }
+            const data = await this.api('/api/vigilance', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ value: v })
+            });
+            if (data) {
+                this.vigilance = data.value;
+                this.showToast(`Vigilância atualizada para ${data.value}`, 'info');
+            }
+        },
+
+        updateSpeed() {
+            // Speed is reactive via getter — nothing else needed
+        },
+
+        // ── Categories Modal ──
+        async openCategories() {
+            const data = await this.api('/api/categories');
+            if (data) {
+                this.categories = data.categories;
+                this.categoryCount = data.categories.length;
+            }
+            this.showCategories = true;
+        },
+
+        // ── Reset ──
+        async resetNetwork() {
+            if (this.isRunning) this.stopProduction();
+            await this.api('/api/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+            this.categoryCount = 0;
+            this.categories = [];
+            this.approvedCount = 0;
+            this.rejectedCount = 0;
+            this.totalCount = 0;
+            this.recentResults = [];
+            this.trainedCount = 0;
+            this.showToast('Memória da rede apagada com sucesso!', 'success');
+        },
+
+        // ════════════════════════════════════════
+        //  PRODUCTION
+        // ════════════════════════════════════════
+
+        async startProduction() {
+            this.isRunning = true;
+            this.productionAborted = false;
+            this.runProductionLoop();
+        },
+
+        stopProduction() {
+            this.isRunning = false;
+            this.productionAborted = true;
+        },
+
+        async runProductionLoop() {
+            if (!this.isRunning) return;
+            await this.spawnAndProcessPiece();
+            // Small gap between pieces
+            if (this.isRunning) {
+                setTimeout(() => this.runProductionLoop(), 300);
+            }
+        },
+
+        async spawnAndProcessPiece() {
+            // 1. Get random piece
+            const data = await this.api('/api/random-piece');
+            if (!data || this.productionAborted) return;
+
+            const piece = {
+                id: this.nextPieceId++,
+                matrix: data.matrix,
+                baseCategory: data.base_category,
+                left: -15,
+                result: null,
+                opacity: 1,
+                scale: 1
+            };
+
+            this.beltPieces.push(piece);
+
+            // 2. Wait one frame so DOM renders piece at start position
+            await this.$nextTick();
+            await this.raf();
+
+            // 3. Move to scanner
+            piece.left = 42;
+            await this.sleep(this.travelTime);
+            if (this.productionAborted) { this.removePiece(piece.id); return; }
+
+            // 4. Scan
+            this.scannerActive = true;
+            const result = await this.api('/api/classify', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ matrix: piece.matrix })
+            });
+            if (!result || this.productionAborted) {
+                this.scannerActive = false;
+                this.removePiece(piece.id);
+                return;
+            }
+
+            await this.sleep(this.scanTime);
+            this.scannerActive = false;
+
+            // 5. Show result
+            piece.result = result;
+
+            if (result.accepted) {
+                this.approvedCount++;
+            } else {
+                this.rejectedCount++;
+                // Flash screen red for defects
+                this.defectFlash = true;
+                setTimeout(() => { this.defectFlash = false; }, 600);
+            }
+            this.totalCount++;
+
+            // Add to recent results
+            this.recentResults.unshift({
+                id: piece.id,
+                matrix: piece.matrix,
+                accepted: result.accepted,
+                category: result.category
+            });
+            if (this.recentResults.length > 12) this.recentResults.pop();
+
+            await this.sleep(this.resultDisplayTime);
+            if (this.productionAborted) { this.removePiece(piece.id); return; }
+
+            // 6. Exit belt
+            piece.left = 115;
+            await this.sleep(this.travelTime);
+
+            this.removePiece(piece.id);
+        },
+
+        removePiece(id) {
+            this.beltPieces = this.beltPieces.filter(p => p.id !== id);
+        },
+
+        // ════════════════════════════════════════
+        //  TRAINING
+        // ════════════════════════════════════════
+
+        toggleCell(i, j) {
+            this.trainingMatrix[i][j] = this.trainingMatrix[i][j] === 1 ? 0 : 1;
+        },
+
+        setCell(i, j, value) {
+            this.trainingMatrix[i][j] = value;
+        },
+
+        clearEditor() {
+            this.trainingMatrix = Array.from({ length: 5 }, () => Array(5).fill(0));
+        },
+
+        isMatrixEmpty() {
+            return this.trainingMatrix.every(row => row.every(cell => cell === 0));
+        },
+
+        async trainPiece() {
+            if (this.isMatrixEmpty()) {
+                this.showToast('Desenhe um padrão antes de treinar.', 'warning');
+                return;
+            }
+
+            const matrix = this.trainingMatrix.map(row => [...row]);
+
+            // Animate on training belt
+            await this.animateTrainingPiece(matrix);
+
+            const data = await this.api('/api/train', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ matrix })
+            });
+
+            if (data) {
+                this.categoryCount = data.total_categories;
+                this.trainedCount++;
+                this.showToast(`Treinamento concluído! ${data.total_categories} categorias na rede.`, 'success');
+            }
+        },
+
+        async createCategoryDirect() {
+            if (this.isMatrixEmpty()) {
+                this.showToast('Desenhe um padrão antes de criar a categoria.', 'warning');
+                return;
+            }
+
+            const matrix = this.trainingMatrix.map(row => [...row]);
+
+            // Animate on training belt
+            await this.animateTrainingPiece(matrix);
+
+            const data = await this.api('/api/create-category', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ matrix })
+            });
+
+            if (data) {
+                this.categoryCount = data.total_categories;
+                this.trainedCount++;
+                this.showToast(`Categoria ${data.index} criada com sucesso!`, 'success');
+            }
+        },
+
+        async animateTrainingPiece(matrix) {
+            const piece = {
+                id: this.nextPieceId++,
+                matrix: matrix,
+                left: -15,
+                opacity: 1,
+                scale: 1,
+                absorbed: false
+            };
+
+            this.trainingBeltPieces.push(piece);
+            this.trainingBeltRunning = true;
+
+            await this.$nextTick();
+            await this.raf();
+
+            // Move to center (brain)
+            piece.left = 42;
+            await this.sleep(this.travelTime);
+
+            // Absorb animation
+            this.networkAbsorbing = true;
+            piece.absorbed = true;
+
+            // Shrink and fade
+            piece.scale = 0;
+            piece.opacity = 0;
+            await this.sleep(600);
+
+            this.networkAbsorbing = false;
+            this.trainingBeltRunning = false;
+            this.trainingBeltPieces = this.trainingBeltPieces.filter(p => p.id !== piece.id);
+        },
+
+        // ════════════════════════════════════════
+        //  TOASTS
+        // ════════════════════════════════════════
+
+        showToast(message, type = 'info') {
+            const id = this.toastId++;
+            const toast = { id, message, type, leaving: false };
+            this.toasts.push(toast);
+            setTimeout(() => {
+                toast.leaving = true;
+                setTimeout(() => {
+                    this.toasts = this.toasts.filter(t => t.id !== id);
+                }, 300);
+            }, 3000);
+        },
+
+        // ════════════════════════════════════════
+        //  UTILITIES
+        // ════════════════════════════════════════
+
+        sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        },
+
+        raf() {
+            return new Promise(resolve => requestAnimationFrame(resolve));
         }
-    </script>
+    };
+}
+</script>
 </body>
 </html>
