@@ -58,6 +58,16 @@ class ART1:
         return -1
             
     def create_new_category(self, matrix: np.ndarray) -> int:
+        """
+        Cria um novo neurônio na rede ART1 com base na matriz de entrada fornecida.
+
+        Args:
+            matrix (np.ndarray): Matriz de entrada a ser usada para criar o novo neurônio.
+
+        Returns:
+            int: Índice do novo neurônio criado.
+        """
+        
         vector = matrix.flatten()
 
         new_top_down_weights = vector.copy()
